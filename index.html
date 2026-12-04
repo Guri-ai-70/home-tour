@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Or Yehuda apartment - 4 rooms (redesign) - 3D tour</title>
+<style>
+:root{--bg:#f3f1ed;--panel:rgba(255,255,255,.92);--ink:#2b2a28;--muted:#7a756d;--line:#e2ddd4;--accent:#8a6a45;--accent2:#1f3b57}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI",system-ui,-apple-system,Arial,"Noto Sans Hebrew",sans-serif;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.panel{position:fixed;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+#top{top:10px;left:10px;right:10px;display:flex;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap}
+#title{font-weight:600;font-size:15px;margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+#where{font-size:13px;color:var(--muted);white-space:nowrap}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:#cfc7ba}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+#rooms{top:66px;inset-inline-start:10px;width:220px;max-height:calc(100% - 300px);overflow:auto;padding:8px}
+#rooms h3{margin:4px 6px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.room{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:start;border:0;background:transparent;padding:7px 8px;border-radius:8px;font-size:14px}
+.room:hover{background:#f1ede6}
+.room.cur{background:#ebe3d6;font-weight:600}
+.room small{color:var(--muted);font-weight:400}
+#mapbox{bottom:10px;inset-inline-start:10px;padding:6px}
+#map{display:block;cursor:crosshair}
+#hint{bottom:10px;left:50%;transform:translateX(-50%);padding:8px 12px;font-size:12.5px;color:var(--muted);max-width:min(560px,70vw);text-align:center}
+#hint b{color:var(--ink)}
+#pad{position:fixed;bottom:16px;inset-inline-end:16px;display:none;flex-direction:column;gap:8px}
+#pad button{width:56px;height:56px;border-radius:50%;font-size:22px;background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#labels{position:fixed;inset:0;pointer-events:none}
+.lbl{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;background:rgba(255,255,255,.9);
+  border:1px solid var(--line);border-radius:7px;padding:3px 7px;font-size:12px;white-space:nowrap;text-align:center;line-height:1.25}
+.lbl:hover{background:#fff;border-color:var(--accent)}
+.lbl small{display:block;color:var(--muted);font-size:10.5px}
+#roomsToggle{display:none}
+@media (max-width:760px){
+  #title{max-width:100%;font-size:14px;flex-basis:100%}
+  #rooms{display:none;top:auto;bottom:150px;max-height:45vh;width:min(260px,80vw)}
+  #rooms.open{display:block}
+  #roomsToggle{display:inline-block}
+  #hint{display:none}
+  #pad{display:flex}
+  .lbl{font-size:10.5px;padding:2px 5px}
+  .lbl small{display:none}
+  #where{display:none}
+}
+[dir=rtl] #title{direction:rtl}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="labels"></div>
+<div id="top" class="panel">
+  <div id="title"></div>
+  <span id="where"></span>
+  <button id="roomsToggle"></button>
+  <button id="bDoll"></button>
+  <button id="bWalk"></button>
+  <button id="bLook"></button>
+  <button id="bCut"></button>
+  <button id="bLang"></button>
+</div>
+<div id="rooms" class="panel"></div>
+<div id="mapbox" class="panel"><canvas id="map"></canvas></div>
+<div id="hint" class="panel"></div>
+<div id="pad"><button id="pUp">▲</button><button id="pDn">▼</button></div>
+<script id="plan" type="application/json">{"name": {"en": "Or Yehuda apartment - 4 rooms (redesign)", "he": "דירה באור יהודה - 4 חדרים (תכנון מחדש)"}, "units": "cm", "ceiling": 280, "north_deg": 45, "sources": ["contractor plan JPG (dira_dwg_draft.jpg) - base walls", "Rachel Ezraty redesign PDF 18.05.2026 - master, dining, TV wall, hallway ceiling, kitchen bench", "designer sheets - safe-room cabinet, TV wall, master bedroom", "utility_room.pdf - bathroom becomes utility room (bath cancelled)"], "walls": [{"id": "ext_north", "x0": 0, "y0": 5, "x1": 833, "y1": 28, "kind": "exterior"}, {"id": "ext_west", "x0": 0, "y0": 5, "x1": 28, "y1": 445, "kind": "exterior"}, {"id": "safe_west", "x0": 0, "y0": 445, "x1": 38, "y1": 824, "kind": "safe"}, {"id": "safe_south", "x0": 0, "y0": 797, "x1": 356, "y1": 824, "kind": "safe"}, {"id": "safe_top", "x0": 0, "y0": 424, "x1": 230, "y1": 445, "kind": "safe"}, {"id": "safe_niche", "x0": 214, "y0": 445, "x1": 230, "y1": 500, "kind": "safe"}, {"id": "safe_top2", "x0": 214, "y0": 486, "x1": 356, "y1": 500, "kind": "safe"}, {"id": "safe_east", "x0": 338, "y0": 486, "x1": 356, "y1": 824, "kind": "safe"}, {"id": "bal_west_ext", "x0": 808, "y0": 5, "x1": 833, "y1": 150, "kind": "exterior"}, {"id": "ext_north2", "x0": 833, "y0": 114, "x1": 1602, "y1": 150, "kind": "exterior"}, {"id": "ext_east", "x0": 1581, "y0": 150, "x1": 1602, "y1": 707, "kind": "exterior"}, {"id": "ext_south_r", "x0": 885, "y0": 689, "x1": 1602, "y1": 707, "kind": "exterior"}, {"id": "kit_east", "x0": 885, "y0": 707, "x1": 913, "y1": 1072, "kind": "exterior"}, {"id": "kit_south", "x0": 575, "y0": 1049, "x1": 913, "y1": 1072, "kind": "exterior"}, {"id": "kit_west", "x0": 591, "y0": 787, "x1": 600, "y1": 1049, "kind": "exterior"}, {"id": "bath_south", "x0": 356, "y0": 787, "x1": 600, "y1": 797, "kind": "exterior"}, {"id": "master_south", "x0": 28, "y0": 341, "x1": 587, "y1": 352, "kind": "interior"}, {"id": "mbath_east", "x0": 178, "y0": 28, "x1": 188, "y1": 341, "kind": "interior"}, {"id": "master_dining", "x0": 577, "y0": 28, "x1": 587, "y1": 352, "kind": "interior", "new": true}, {"id": "bath_top", "x0": 356, "y0": 486, "x1": 600, "y1": 493, "kind": "interior"}, {"id": "bath_kitchen", "x0": 591, "y0": 493, "x1": 600, "y1": 787, "kind": "interior"}, {"id": "liv_bed4", "x0": 1273, "y0": 150, "x1": 1280, "y1": 463, "kind": "interior"}, {"id": "bed4_south", "x0": 1280, "y0": 456, "x1": 1581, "y1": 463, "kind": "interior"}, {"id": "liv_corr", "x0": 1273, "y0": 463, "x1": 1280, "y1": 689, "kind": "interior"}, {"id": "gbath_west", "x0": 1387, "y0": 463, "x1": 1394, "y1": 689, "kind": "interior"}, {"id": "gbath_south", "x0": 1394, "y0": 634, "x1": 1581, "y1": 646, "kind": "interior"}, {"id": "bal_par_n", "x0": 833, "y0": -167, "x1": 1249, "y1": -157, "kind": "parapet", "h": 110}, {"id": "bal_par_w", "x0": 833, "y0": -157, "x1": 843, "y1": 114, "kind": "parapet", "h": 110}, {"id": "bal_par_e", "x0": 1239, "y0": -157, "x1": 1249, "y1": 114, "kind": "parapet", "h": 110}, {"id": "svc_par_s", "x0": 227, "y0": 988, "x1": 591, "y1": 999, "kind": "parapet", "h": 110}, {"id": "svc_par_w", "x0": 227, "y0": 824, "x1": 237, "y1": 988, "kind": "parapet", "h": 110}], "openings": [{"type": "window", "wall": "ext_north", "from": 285, "to": 449, "sill": 90, "h": 150}, {"type": "window", "wall": "ext_north", "from": 591, "to": 748, "sill": 90, "h": 150}, {"type": "window", "wall": "ext_west", "from": 132, "to": 200, "sill": 100, "h": 140}, {"type": "window", "wall": "safe_west", "from": 570, "to": 678, "sill": 90, "h": 120}, {"type": "window", "wall": "ext_north2", "from": 1282, "to": 1380, "sill": 90, "h": 150}, {"type": "slider", "wall": "ext_north2", "from": 890, "to": 1195, "sill": 0, "h": 230}, {"type": "window", "wall": "bath_south", "from": 430, "to": 540, "sill": 150, "h": 60}, {"type": "door", "wall": "ext_south_r", "from": 1145, "to": 1240, "h": 220, "label": "entrance"}, {"type": "door", "wall": "master_south", "from": 280, "to": 360, "h": 210}, {"type": "door", "wall": "mbath_east", "from": 240, "to": 310, "h": 210}, {"type": "door", "wall": "safe_top2", "from": 240, "to": 320, "h": 210}, {"type": "door", "wall": "bath_top", "from": 450, "to": 520, "h": 210}, {"type": "door", "wall": "bed4_south", "from": 1290, "to": 1370, "h": 210}, {"type": "door", "wall": "gbath_west", "from": 480, "to": 555, "h": 210}, {"type": "opening", "wall": "liv_corr", "from": 538, "to": 630, "h": 220}, {"type": "door", "wall": "kit_west", "from": 820, "to": 900, "h": 210, "label": "service balcony"}], "rooms": [{"id": "living", "en": "Living Room", "he": "סלון", "poly": [[815, 150], [1273, 150], [1273, 689], [815, 689]], "floor": "#e8e2d6"}, {"id": "dining", "en": "Dining Area", "he": "פינת אוכל", "poly": [[587, 28], [815, 28], [815, 352], [587, 352]], "floor": "#e8e2d6"}, {"id": "kitchen", "en": "Kitchen", "he": "מטבח", "poly": [[600, 352], [815, 352], [815, 689], [885, 689], [885, 1049], [600, 1049]], "floor": "#e8e2d6"}, {"id": "master", "en": "Master Bedroom", "he": "חדר שינה הורים", "poly": [[188, 28], [577, 28], [577, 341], [188, 341]], "floor": "#ece6da"}, {"id": "mbath", "en": "Master Bathroom", "he": "חדר רחצה הורים", "poly": [[28, 28], [178, 28], [178, 341], [28, 341]], "floor": "#e3d6c3", "check": true}, {"id": "hallway", "en": "Hallway", "he": "מסדרון", "poly": [[28, 352], [600, 352], [600, 486], [230, 486], [230, 424], [28, 424]], "floor": "#e8e2d6", "ceiling": 235}, {"id": "safe", "en": "Bedroom 3 (Safe Room)", "he": "חדר שינה 3 - ממ\"ד", "poly": [[38, 445], [214, 445], [214, 500], [338, 500], [338, 797], [38, 797]], "floor": "#ece6da", "check": true}, {"id": "utility", "en": "Utility Room", "he": "חדר שירות", "poly": [[356, 493], [591, 493], [591, 787], [356, 787]], "floor": "#e3d6c3", "label_at": [473, 640]}, {"id": "bed4", "en": "Bedroom 4", "he": "חדר שינה 4", "poly": [[1280, 150], [1581, 150], [1581, 456], [1280, 456]], "floor": "#ece6da"}, {"id": "corr4", "en": "Corridor", "he": "מעבר", "poly": [[1280, 463], [1387, 463], [1387, 689], [1280, 689]], "floor": "#e8e2d6"}, {"id": "gbath", "en": "Guest Bathroom", "he": "חדר רחצה אורחים", "poly": [[1394, 463], [1581, 463], [1581, 634], [1394, 634]], "floor": "#e3d6c3"}, {"id": "balcony", "en": "Sun Balcony", "he": "מרפסת שמש", "poly": [[843, -157], [1239, -157], [1239, 114], [843, 114]], "floor": "#b9946a", "outdoor": true}, {"id": "service", "en": "Service Balcony", "he": "מרפסת שירות", "poly": [[237, 824], [591, 824], [591, 988], [237, 988]], "floor": "#c9c6c0", "outdoor": true}], "ceilings": [{"note": "lowered ceiling H-45 (redesign)", "poly": [[28, 352], [815, 352], [815, 486], [28, 486]], "h": 235}], "items": [{"room": "master", "en": "Double bed", "he": "מיטה זוגית", "x0": 373, "y0": 98, "x1": 574, "y1": 239, "h": 50, "color": "#f1ece3", "kind": "bed", "head": "east"}, {"room": "master", "en": "Nightstand", "he": "שידת לילה", "x0": 531, "y0": 50, "x1": 571, "y1": 93, "h": 55, "color": "#c9a57a", "kind": "drawers", "face": "west"}, {"room": "master", "en": "Dresser", "he": "שידה", "x0": 535, "y0": 242, "x1": 575, "y1": 338, "h": 80, "color": "#ece4d6", "kind": "drawers", "face": "west"}, {"room": "master", "en": "Wardrobe with 42\" TV on centre door", "he": "ארון עם טלוויזיה 42\" בדלת האמצעית", "x0": 188, "y0": 60, "x1": 248, "y1": 300, "h": 280, "color": "#d9cfc1", "kind": "wardrobe_tv", "face": "east", "doors": 3, "tv_in": 42, "check": true}, {"room": "mbath", "en": "Shower", "he": "מקלחון", "x0": 28, "y0": 28, "x1": 118, "y1": 118, "h": 200, "color": "#a9c4c9", "kind": "shower"}, {"room": "mbath", "en": "Toilet", "he": "אסלה", "x0": 28, "y0": 145, "x1": 83, "y1": 185, "h": 40, "color": "#ffffff", "kind": "toilet", "back": "west"}, {"room": "mbath", "en": "Wood vanity", "he": "ארון כיור עץ", "x0": 28, "y0": 225, "x1": 78, "y1": 330, "h": 85, "color": "#7a5236", "kind": "vanity", "back": "west"}, {"room": "dining", "en": "Dining table (6)", "he": "שולחן אוכל (6)", "x0": 637, "y0": 58, "x1": 737, "y1": 258, "h": 75, "color": "#a07850", "kind": "table", "chairs": 6}, {"room": "living", "en": "TV wall 75\"", "he": "קיר טלוויזיה 75\"", "x0": 832, "y0": 149, "x1": 857, "y1": 359, "h": 278, "color": "#d8cfbd", "kind": "tv_wall", "face": "east", "tv_in": 75}, {"room": "living", "en": "L-shaped sofa", "he": "ספה פינתית", "x0": 1017, "y0": 157, "x1": 1261, "y1": 475, "h": 80, "color": "#e6dccb", "kind": "sofa_l", "arm": [1182, 1261]}, {"room": "living", "en": "Coffee table", "he": "שולחן סלון", "cx": 1066, "cy": 340, "r": 37, "h": 40, "color": "#c49a6c", "kind": "round_table"}, {"room": "living", "en": "Side coffee table", "he": "שולחן סלון קטן", "cx": 1084, "cy": 386, "r": 27, "h": 35, "color": "#c49a6c", "kind": "round_table"}, {"room": "kitchen", "en": "Bench with storage (130x30)", "he": "ישיבה כולל אחסון 130x30", "x0": 600, "y0": 594, "x1": 730, "y1": 624, "h": 75, "color": "#c9a57a", "kind": "bench"}, {"room": "kitchen", "en": "Kitchen counter", "he": "משטח מטבח", "x0": 825, "y0": 707, "x1": 885, "y1": 1049, "h": 90, "color": "#efece6", "kind": "counter", "back": "east"}, {"room": "kitchen", "en": "Kitchen counter", "he": "משטח מטבח", "x0": 600, "y0": 989, "x1": 825, "y1": 1049, "h": 90, "color": "#efece6", "kind": "counter", "back": "south"}, {"room": "safe", "en": "Safe-room cabinet 166x278", "he": "ארון ממ\"ד 166x278", "x0": 44, "y0": 445, "x1": 210, "y1": 505, "h": 278, "color": "#ddd3c6", "kind": "wardrobe", "face": "south", "doors": 4}, {"room": "bed4", "en": "Desk", "he": "שולחן כתיבה", "x0": 1282, "y0": 151, "x1": 1334, "y1": 267, "h": 75, "color": "#c9a57a", "kind": "desk", "back": "west"}, {"room": "bed4", "en": "Single bed", "he": "מיטת יחיד", "x0": 1477, "y0": 151, "x1": 1581, "y1": 339, "h": 50, "color": "#f1ece3", "kind": "bed", "head": "north"}, {"room": "bed4", "en": "Wardrobe", "he": "ארון", "x0": 1379, "y0": 396, "x1": 1581, "y1": 456, "h": 260, "color": "#ddd3c6", "kind": "wardrobe", "face": "north", "doors": 3}, {"room": "gbath", "en": "Shower", "he": "מקלחון", "x0": 1491, "y0": 463, "x1": 1581, "y1": 553, "h": 200, "color": "#a9c4c9", "kind": "shower"}, {"room": "gbath", "en": "Toilet", "he": "אסלה", "x0": 1400, "y0": 590, "x1": 1450, "y1": 630, "h": 40, "color": "#ffffff", "kind": "toilet", "back": "west"}, {"en": "Utility cabinet (TBD)", "he": "ארון שירות (במקום האמבטיה)", "x0": 356, "y0": 500, "x1": 416, "y1": 660, "h": 240, "color": "#ddd3c6", "kind": "wardrobe", "face": "east", "doors": 2, "room": "utility", "show_label": true}, {"en": "Washer + dryer on top", "he": "מכונת כביסה + מייבש", "x0": 356, "y0": 715, "x1": 416, "y1": 777, "h": 170, "color": "#f4f4f4", "kind": "laundry", "face": "east", "room": "utility", "show_label": true}, {"en": "A: coat stand", "he": "A: מתלה מעילים", "cx": 562, "cy": 532, "r": 27, "h": 175, "color": "#b8b8b8", "kind": "coat_stand", "room": "utility", "show_label": true}, {"en": "B: bench 61x41", "he": "B: ספסל עם קולבים", "x0": 550, "y0": 567, "x1": 591, "y1": 628, "h": 180, "color": "#c9a57a", "kind": "bench_hooks", "face": "west", "room": "utility", "show_label": true}, {"en": "Fridge (one door)", "he": "מקרר דלת אחת", "x0": 531, "y0": 638, "x1": 591, "y1": 700, "h": 185, "color": "#eeeeee", "kind": "fridge", "face": "west", "room": "utility", "show_label": true}, {"en": "Sink", "he": "כיור", "x0": 541, "y0": 712, "x1": 591, "y1": 777, "h": 85, "color": "#efece6", "kind": "sink", "face": "west", "room": "utility", "show_label": true}, {"room": "kitchen", "en": "Chair", "he": "כיסא", "cx": 630, "cy": 560, "r": 23, "h": 80, "color": "#f4f1ea", "kind": "chair", "face": "south"}, {"room": "kitchen", "en": "Chair", "he": "כיסא", "cx": 697, "cy": 560, "r": 23, "h": 80, "color": "#f4f1ea", "kind": "chair", "face": "south"}, {"room": "bed4", "en": "Desk chair", "he": "כיסא", "cx": 1360, "cy": 210, "r": 23, "h": 80, "color": "#555555", "kind": "chair", "face": "west"}], "checks": ["Master bathroom: not shown on the redesign sheet (cut off at the left edge). I placed it in the strip left of the master bedroom: about 150 x 313 cm, shower - toilet (under the window) - vanity.", "Safe room: the drawing measures about 290 x 350 cm, but the label says 288 x 284. Which is right?", "Area left of the hallway (below the master bathroom, about 190 x 70 cm): I left it as part of the hallway.", "Master wardrobe (3 doors, 42\" TV on the centre door): I put it on the west wall, facing the bed. Door positions for master and master bath are estimated."]}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const P = JSON.parse(document.getElementById('plan').textContent);
+const S = 0.01, CEIL = (P.ceiling || 280) * S, EYE = 1.60, RADIUS = 0.22;
+const T = {
+  en:{doll:'Dollhouse', walk:'Walk', look:'Look around', cut:'Low walls', rooms:'Rooms', lang:'עברית', where:'You are in: ',
+      hintDoll:'<b>Drag</b> to rotate · <b>scroll / pinch</b> to zoom · <b>click a room</b> to go inside',
+      hintWalk:'<b>Drag</b> or <b>arrow keys</b> to look · <b>W A S D</b> or <b>scroll</b> to walk · <b>double-click</b> the floor to go there',
+      outside:'—'},
+  he:{doll:'מבט על', walk:'הליכה', look:'סיבוב איטי', cut:'קירות נמוכים', rooms:'חדרים', lang:'English', where:'את/ה ב: ',
+      hintDoll:'<b>גרירה</b> לסיבוב · <b>גלגלת / צביטה</b> לזום · <b>לחיצה על חדר</b> לכניסה',
+      hintWalk:'<b>גרירה</b> או <b>חיצים</b> להסתכלות · <b>W A S D</b> או <b>גלגלת</b> להליכה · <b>לחיצה כפולה</b> על הרצפה כדי ללכת לשם',
+      outside:'—'}
+};
+let lang = 'en';
+
+// ---------- scene ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#eceae5');
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe2dbcf, 1.55));
+const sun = new THREE.DirectionalLight(0xfff6e8, 1.5);
+const na = (P.north_deg || 0) * Math.PI / 180;           // sun from the south-west-ish
+sun.position.set(-Math.sin(na) * 10 - 6, 14, Math.cos(na) * 10 + 4);
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+
+const mats = {};
+function mat(color, o = {}) {
+  const k = color + JSON.stringify(o);
+  if (!mats[k]) mats[k] = new THREE.MeshStandardMaterial(Object.assign({color, roughness:.85, metalness:0}, o));
+  return mats[k];
+}
+const glassMat = new THREE.MeshStandardMaterial({color:'#bcd7e6', transparent:true, opacity:.28, roughness:.1, depthWrite:false});
+const edgeMat = new THREE.LineBasicMaterial({color:'#6f6a62', transparent:true, opacity:.35});
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const boxEdges = new THREE.EdgesGeometry(boxGeo);
+
+const G = {walls:new THREE.Group(), items:new THREE.Group(), floors:new THREE.Group(), ceil:new THREE.Group()};
+Object.values(G).forEach(g => scene.add(g));
+const obstacles = [];   // 2D boxes in metres {x0,z0,x1,z1}
+
+function box(x0, z0, x1, z1, y0, y1, material, group = G.items, edges = true) {
+  if (x1 < x0) [x0, x1] = [x1, x0];
+  if (z1 < z0) [z0, z1] = [z1, z0];
+  if (y1 < y0) [y0, y1] = [y1, y0];
+  const m = new THREE.Mesh(boxGeo, typeof material === 'string' ? mat(material) : material);
+  m.scale.set(Math.max(x1 - x0, .001), Math.max(y1 - y0, .001), Math.max(z1 - z0, .001));
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  group.add(m);
+  if (edges) { const e = new THREE.LineSegments(boxEdges, edgeMat); e.scale.copy(m.scale); e.position.copy(m.position); group.add(e); }
+  return m;
+}
+function cyl(x, z, r, y0, y1, color, group = G.items, seg = 28) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, seg), mat(color));
+  m.position.set(x, (y0 + y1) / 2, z); group.add(m); return m;
+}
+
+// ---------- walls with openings ----------
+const wallById = {};
+P.walls.forEach(w => wallById[w.id] = w);
+const axisOf = w => (w.x1 - w.x0) >= (w.y1 - w.y0) ? 'x' : 'y';
+for (const w of P.walls) {
+  const H = (w.h || P.ceiling || 280) * S;
+  const ax = axisOf(w);
+  const wm = mat(w.kind === 'parapet' ? '#ece9e3' : '#f6f4ef');
+  const seg = (a, b, y0, y1, material = wm, solid = false) => {
+    if (b - a < .5) return;
+    const r = ax === 'x' ? [a * S, w.y0 * S, b * S, w.y1 * S] : [w.x0 * S, a * S, w.x1 * S, b * S];
+    box(r[0], r[1], r[2], r[3], y0, y1, material, G.walls);
+    if (y1 >= H - .001) box(r[0], r[1], r[2], r[3], y1, y1 + .004, '#5a5650', G.walls, false);   // dark cap
+    if (solid) obstacles.push({x0:r[0], z0:r[1], x1:r[2], z1:r[3]});
+  };
+  const ops = (P.openings || []).filter(o => o.wall === w.id).sort((a, b) => a.from - b.from);
+  let cur = ax === 'x' ? w.x0 : w.y0; const end = ax === 'x' ? w.x1 : w.y1;
+  for (const o of ops) {
+    seg(cur, o.from, 0, H, wm, true);
+    const sill = (o.sill || 0) * S, top = sill + (o.h || 210) * S;
+    if (top < H) seg(o.from, o.to, top, H);
+    if (sill > 0) seg(o.from, o.to, 0, sill, wm, sill > .45);
+    const t0 = ax === 'x' ? (w.y0 + w.y1) / 2 * S : (w.x0 + w.x1) / 2 * S;
+    const A = o.from * S, B = o.to * S;
+    if (o.type === 'window' || o.type === 'slider') {
+      const pane = (a, b) => ax === 'x' ? box(a, t0 - .01, b, t0 + .01, sill, top, glassMat, G.walls, false)
+                                         : box(t0 - .01, a, t0 + .01, b, sill, top, glassMat, G.walls, false);
+      pane(A, B);
+      const fr = (a, b, y0, y1) => ax === 'x' ? box(a, t0 - .03, b, t0 + .03, y0, y1, '#555a5e', G.walls, false)
+                                                : box(t0 - .03, a, t0 + .03, b, y0, y1, '#555a5e', G.walls, false);
+      fr(A, B, sill, sill + .04); fr(A, B, top - .04, top); fr(A, A + .04, sill, top); fr(B - .04, B, sill, top);
+      if (o.type === 'slider') fr((A + B) / 2 - .02, (A + B) / 2 + .02, sill, top);
+    } else if (o.type === 'door') {
+      const wd = B - A, dh = top;
+      if (ax === 'x') box(A, w.y1 * S, A + .04, w.y1 * S + wd, 0, dh, '#fbfaf7', G.walls);
+      else box(w.x1 * S, A, w.x1 * S + wd, A + .04, 0, dh, '#fbfaf7', G.walls);
+    }
+    cur = o.to;
+  }
+  seg(cur, end, 0, H, wm, true);
+}
+
+// ---------- floors, ceilings, labels ----------
+function shapeOf(poly) {
+  const s = new THREE.Shape();
+  poly.forEach(([x, y], i) => i ? s.lineTo(x * S, -y * S) : s.moveTo(x * S, -y * S));
+  return s;
+}
+function flat(poly, y, color, group, side = THREE.FrontSide) {
+  const g = new THREE.ShapeGeometry(shapeOf(poly)); g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color, roughness:.95, side,
+    emissive: group === G.ceil ? '#9d9a95' : '#000000'}));
+  m.position.y = y; group.add(m); return m;
+}
+const allX = P.walls.flatMap(w => [w.x0, w.x1]).map(v => v * S), allZ = P.walls.flatMap(w => [w.y0, w.y1]).map(v => v * S);
+const B = {x0:Math.min(...allX), x1:Math.max(...allX), z0:Math.min(...allZ), z1:Math.max(...allZ)};
+const C = new THREE.Vector3((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({color:'#e3e0da', roughness:1}));
+ground.rotation.x = -Math.PI / 2; ground.position.set(C.x, -.02, C.z); scene.add(ground);
+
+const area = poly => Math.abs(poly.reduce((a, [x0, y0], i) => { const [x1, y1] = poly[(i + 1) % poly.length]; return a + x0 * y1 - x1 * y0; }, 0)) / 2 / 10000;
+const centroid = poly => { const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2 * S, (Math.min(...ys) + Math.max(...ys)) / 2 * S]; };
+function inPoly(x, z, poly) {
+  let ins = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0] * S, zi = poly[i][1] * S, xj = poly[j][0] * S, zj = poly[j][1] * S;
+    if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) ins = !ins;
+  }
+  return ins;
+}
+const floorMeshes = [];
+for (const r of P.rooms) {
+  const f = flat(r.poly, .002, r.floor || '#e8e2d6', G.floors); f.userData.room = r; floorMeshes.push(f);
+  if (!r.outdoor) flat(r.poly, (r.ceiling || P.ceiling || 280) * S, '#fbfaf8', G.ceil, THREE.DoubleSide);
+}
+for (const c of (P.ceilings || [])) {
+  const h = c.h * S;
+  flat(c.poly, h - .001, '#f7f6f3', G.ceil, THREE.DoubleSide);
+  c.poly.forEach(([x0, y0], i) => {          // bulkhead faces
+    const [x1, y1] = c.poly[(i + 1) % c.poly.length];
+    box(x0 * S, y0 * S, x1 * S, y1 * S, h, CEIL, mat('#f4f3ef', {emissive:'#9d9a95'}), G.ceil, false);
+  });
+}
+
+// ---------- furniture ----------
+const FACE = {east:[1, 0], west:[-1, 0], north:[0, -1], south:[0, 1]};
+// local frame: 'a' measured inward from the given side, 'b' along that side
+function local(it, side) {
+  const X0 = it.x0 * S, X1 = it.x1 * S, Z0 = it.y0 * S, Z1 = it.y1 * S;
+  const ew = side === 'east' || side === 'west';
+  const L = ew ? X1 - X0 : Z1 - Z0, W = ew ? Z1 - Z0 : X1 - X0;
+  const bx = (a0, a1, b0, b1, y0, y1, c, edges = true) => {
+    switch (side) {
+      case 'east':  return box(X1 - a1, Z0 + b0, X1 - a0, Z0 + b1, y0, y1, c, G.items, edges);
+      case 'west':  return box(X0 + a0, Z0 + b0, X0 + a1, Z0 + b1, y0, y1, c, G.items, edges);
+      case 'north': return box(X0 + b0, Z0 + a0, X0 + b1, Z0 + a1, y0, y1, c, G.items, edges);
+      default:      return box(X0 + b0, Z1 - a1, X0 + b1, Z1 - a0, y0, y1, c, G.items, edges);
+    }
+  };
+  const pt = (a, b) => {
+    switch (side) {
+      case 'east': return [X1 - a, Z0 + b]; case 'west': return [X0 + a, Z0 + b];
+      case 'north': return [X0 + b, Z0 + a]; default: return [X0 + b, Z1 - a];
+    }
+  };
+  return {L, W, bx, pt};
+}
+const opposite = {east:'west', west:'east', north:'south', south:'north'};
+const GOLD = '#c9a24c';
+
+function chair(x, z, face, color = '#f2efe8') {
+  const [fx, fz] = FACE[face] || [0, 1], s = .22;
+  box(x - s, z - s, x + s, z + s, .43, .47, color);
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(x + dx * .18 - .015, z + dz * .18 - .015, x + dx * .18 + .015, z + dz * .18 + .015, 0, .43, '#6b5a48', G.items, false);
+  const bx = x - fx * .2, bz = z - fz * .2;
+  if (fx) box(bx - .02, z - s, bx + .02, z + s, .47, .88, color); else box(x - s, bz - .02, x + s, bz + .02, .47, .88, color);
+}
+function tvSize(inch) { const d = inch * .0254; return [d * .872, d * .49]; }
+
+function buildItem(it) {
+  const H = (it.h || 50) * S, col = it.color || '#cccccc', k = it.kind || 'box';
+  if (it.r !== undefined) {
+    const x = it.cx * S, z = it.cy * S, r = it.r * S;
+    obstacles.push({x0:x - r, z0:z - r, x1:x + r, z1:z + r, item:true});
+    if (k === 'chair') return chair(x, z, it.face || 'south', col);
+    if (k === 'coat_stand') {
+      cyl(x, z, .015, 0, H, '#9b9b9b');
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; box(x, z, x + Math.cos(a) * r * .9, z + Math.sin(a) * r * .9, .0, .03, '#8d8d8d', G.items, false); }
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; box(x - .01, z - .01, x + Math.cos(a) * .22 + .01, z + Math.sin(a) * .22 + .01, H - .12, H - .1, '#8d8d8d', G.items, false); }
+      return;
+    }
+    cyl(x, z, r, H - .03, H, col); cyl(x, z, .04, 0, H - .03, '#6b5a48', G.items, 12); cyl(x, z, r * .55, 0, .02, '#6b5a48');
+    return;
+  }
+  const X0 = it.x0 * S, X1 = it.x1 * S, Z0 = it.y0 * S, Z1 = it.y1 * S;
+  obstacles.push({x0:X0, z0:Z0, x1:X1, z1:Z1, item:true});
+  switch (k) {
+    case 'bed': {
+      const f = local(it, it.head || 'north'), {L, W, bx} = f;
+      bx(0, L, 0, W, 0, .28, '#bfae98'); bx(.02, L - .02, .02, W - .02, .28, H, col);
+      bx(L * .45, L - .01, .01, W - .01, H, H + .03, '#d8c9b3');
+      bx(0, .07, -.02, W + .02, 0, 1.1, '#cbbba6');
+      const n = W > 1.2 ? 2 : 1, pw = (W - .2) / n;
+      for (let i = 0; i < n; i++) bx(.12, .5, .1 + i * pw + .03, .1 + (i + 1) * pw - .03, H, H + .12, '#ffffff');
+      return;
+    }
+    case 'wardrobe': case 'wardrobe_tv': {
+      const f = local(it, it.face || 'south'), {L, W, bx} = f, n = it.doors || 2;
+      bx(0, L, 0, W, 0, H, col);
+      for (let i = 1; i < n; i++) {
+        const b = W * i / n;
+        bx(-.004, 0, b - .002, b + .002, .02, H - .02, '#8f877c', false);
+        bx(-.025, -.004, b - .05, b - .035, .95, 1.3, GOLD, false);
+        bx(-.025, -.004, b + .035, b + .05, .95, 1.3, GOLD, false);
+      }
+      if (n === 1) bx(-.025, -.004, W - .07, W - .055, .95, 1.3, GOLD, false);
+      if (k === 'wardrobe_tv') { const [tw, th] = tvSize(it.tv_in || 42); bx(-.035, -.005, W / 2 - tw / 2, W / 2 + tw / 2, 1.15 - th / 2, 1.15 + th / 2, '#111214'); }
+      return;
+    }
+    case 'tv_wall': {
+      const f = local(it, it.face || 'east'), {L, W, bx} = f, [tw, th] = tvSize(it.tv_in || 75);
+      bx(0, L, 0, W, 0, H, col);
+      bx(L, L + .015, 0, W, 0, H, '#5b3a26');                        // walnut back (dining side)
+      bx(-.045, -.005, W / 2 - tw / 2, W / 2 + tw / 2, 1.25 - th / 2, 1.25 + th / 2, '#111214');
+      bx(-.09, -.005, W / 2 - .5, W / 2 + .5, .62, .69, '#2a2a2a');   // sound bar
+      bx(-.2, 0, .03, W - .03, 0, .4, '#cdbfa8');                      // low cabinet
+      for (const y of [2.05, 2.4]) bx(-.25, 0, .05, W - .05, y, y + .03, '#a77d55');
+      return;
+    }
+    case 'sofa_l': {
+      const ax0 = it.arm[0] * S, ax1 = it.arm[1] * S, D = .95;
+      box(X0, Z0, X1, Z0 + D, 0, .42, col); box(ax0, Z0, ax1, Z1, 0, .42, col);
+      box(X0, Z0, X1, Z0 + .22, .42, .82, '#d9cdb9'); box(ax1 - .22, Z0, ax1, Z1, .42, .82, '#d9cdb9');
+      box(X0, Z0, X0 + .18, Z0 + D, .42, .6, '#d9cdb9'); box(ax0, Z1 - .18, ax1, Z1, .42, .6, '#d9cdb9');
+      return;
+    }
+    case 'table': {
+      box(X0, Z0, X1, Z1, .72, H, col);
+      for (const [x, z] of [[X0 + .05, Z0 + .05], [X1 - .05, Z0 + .05], [X0 + .05, Z1 - .05], [X1 - .05, Z1 - .05]]) box(x - .025, z - .025, x + .025, z + .025, 0, .72, '#5d4632', G.items, false);
+      const longZ = (Z1 - Z0) > (X1 - X0), n = it.chairs || 0, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2;
+      if (n) {
+        if (longZ) { for (const f of [.25, .75]) { chair(X0 - .3, Z0 + (Z1 - Z0) * f, 'east'); chair(X1 + .3, Z0 + (Z1 - Z0) * f, 'west'); } if (n > 4) { chair(cx, Z0 - .3, 'south'); chair(cx, Z1 + .3, 'north'); } }
+        else { for (const f of [.25, .75]) { chair(X0 + (X1 - X0) * f, Z0 - .3, 'south'); chair(X0 + (X1 - X0) * f, Z1 + .3, 'north'); } if (n > 4) { chair(X0 - .3, cz, 'east'); chair(X1 + .3, cz, 'west'); } }
+      }
+      return;
+    }
+    case 'desk': case 'bench': {
+      box(X0, Z0, X1, Z1, H - .03, H, col);
+      if (k === 'bench') box(X0 + .02, Z0 + .02, X1 - .02, Z1 - .02, 0, H - .03, '#e9e2d6');
+      else for (const [x, z] of [[X0 + .03, Z0 + .03], [X1 - .03, Z0 + .03], [X0 + .03, Z1 - .03], [X1 - .03, Z1 - .03]]) box(x - .02, z - .02, x + .02, z + .02, 0, H - .03, '#555', G.items, false);
+      return;
+    }
+    case 'drawers': {
+      const f = local(it, it.face || 'south'), {L, W, bx} = f; bx(0, L, 0, W, 0, H, col);
+      const n = H > .7 ? 4 : 2; for (let i = 1; i < n; i++) bx(-.003, 0, .01, W - .01, H * i / n - .003, H * i / n + .003, '#9a8f80', false);
+      return;
+    }
+    case 'counter': {
+      const f = local(it, it.back || 'south'), {L, W, bx} = f;
+      bx(0, L, 0, W, 0, .86, '#f1efea'); bx(0, L + .02, 0, W, .86, .9, '#bdb6aa');
+      bx(0, .35, 0, W, 1.5, 2.25, '#f1efea');
+      return;
+    }
+    case 'fridge': {
+      const f = local(it, it.face || 'south'), {L, W, bx} = f; bx(0, L, 0, W, 0, H, col);
+      bx(-.04, 0, W - .08, W - .06, .9, 1.4, '#9a9a9a', false); return;
+    }
+    case 'sink': {
+      const f = local(it, it.face || 'south'), {L, W, bx} = f;
+      bx(0, L, 0, W, 0, .82, '#e9e5de'); bx(-.02, L, 0, W, .82, .86, '#cfcac1'); bx(.08, L - .1, .08, W - .08, .861, .865, '#8f9aa0', false);
+      bx(L - .08, L - .05, W / 2 - .015, W / 2 + .015, .86, 1.1, '#b0b0b0', false); return;
+    }
+    case 'vanity': {
+      const f = local(it, it.back || 'west'), {L, W, bx} = f;
+      bx(0, L, 0, W, .45, .82, col); bx(0, L + .01, .05, W - .05, .82, .9, '#fafafa');
+      bx(0, .02, .1, W - .1, 1.0, 1.75, '#cfd8dc', false); return;   // mirror
+    }
+    case 'toilet': {
+      const f = local(it, it.back || 'west'), {L, W, bx} = f;
+      bx(0, .12, .05, W - .05, 0, .85, '#efefef'); bx(.12, L, .02, W - .02, .3, .42, '#ffffff'); return;
+    }
+    case 'shower': {
+      box(X0, Z0, X1, Z1, 0, .04, '#e6e6e6');
+      box(X0 + .01, Z0 + .01, X1 - .01, Z1 - .01, .04, 2.0, glassMat, G.items, true);
+      cyl((X0 + X1) / 2, (Z0 + Z1) / 2, .1, 2.0, 2.02, '#9a9a9a'); return;
+    }
+    case 'laundry': {
+      const f = local(it, it.face || 'south'), {L, W, bx, pt} = f;
+      bx(0, L, 0, W, 0, .85, col); bx(0, L, 0, W, .86, 1.7, col);
+      for (const yc of [.45, 1.28]) { const [x, z] = pt(-.005, W / 2), d = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .02, 28), mat('#3b4045'));
+        d.rotation[(it.face === 'east' || it.face === 'west') ? 'z' : 'x'] = Math.PI / 2; d.position.set(x, yc, z); G.items.add(d); }
+      return;
+    }
+    case 'bench_hooks': {
+      const f = local(it, it.face || 'west'), {L, W, bx} = f;
+      bx(.02, L, 0, W, .42, .46, '#c9a57a'); bx(.02, L, 0, W, .1, .12, '#333');
+      for (const b of [0, W - .03]) bx(L - .03, L, b, b + .03, 0, 1.8, '#222', false);
+      bx(L - .03, L, 0, W, 1.75, 1.78, '#222', false);
+      for (let i = 1; i <= 3; i++) bx(L - .1, L - .03, W * i / 4 - .01, W * i / 4 + .01, 1.6, 1.63, '#b07a4a', false);
+      return;
+    }
+    default: box(X0, Z0, X1, Z1, 0, H, col);
+  }
+}
+(P.items || []).forEach(buildItem);
+
+// ---------- camera modes ----------
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.target.copy(C); controls.maxPolarAngle = 1.38; controls.minDistance = 3; controls.maxDistance = 40;
+let mode = 'doll', autoLook = false, anim = null;
+const st = {x:0, z:0, yaw:0, pitch:0};
+function dollPose() {     // fit the whole apartment on any screen shape
+  const portrait = camera.aspect < 1;
+  const R = Math.hypot(B.x1 - B.x0, B.z1 - B.z0) / 2 * (portrait ? 0.78 : 0.82);
+  const v = THREE.MathUtils.degToRad(50), h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
+  const d = R / Math.sin(Math.min(v, h) / 2);
+  // phones in portrait: look from the long side so the plan fills the tall screen
+  const dir = (portrait ? ((B.x1 - B.x0) > (B.z1 - B.z0) ? new THREE.Vector3(.55, .9, .1) : new THREE.Vector3(.1, .9, .55))
+                        : ((B.x1 - B.x0) >= (B.z1 - B.z0) ? new THREE.Vector3(-.12, .78, .62) : new THREE.Vector3(.62, .78, .12))).normalize();
+  return {pos:C.clone().addScaledVector(dir, d), target:C.clone()};
+}
+
+function hits(x, z, withItems = true) {
+  for (const o of obstacles) {
+    if (o.item && !withItems) continue;
+    if (x > o.x0 - RADIUS && x < o.x1 + RADIUS && z > o.z0 - RADIUS && z < o.z1 + RADIUS) return true;
+  }
+  return false;
+}
+function clearance(x, z) {
+  let d = 99;
+  for (const o of obstacles) { const dx = Math.max(o.x0 - x, 0, x - o.x1), dz = Math.max(o.z0 - z, 0, z - o.z1); d = Math.min(d, Math.hypot(dx, dz)); }
+  return d;
+}
+function freeRay(x, z, a) { let d = 0; while (d < 15) { d += .1; if (hits(x - Math.sin(a) * d, z - Math.cos(a) * d, false)) break; } return d; }
+function freeRayItems(x, z, a) { let d = 0; while (d < 15) { d += .1; if (hits(x - Math.sin(a) * d, z - Math.cos(a) * d, false)) break; } return d; }
+function viewOf(r) {
+  if (r.view) return {x:r.view[0] * S, z:r.view[1] * S, yaw:(r.view[2] || 0) * Math.PI / 180};
+  // stand near a corner and look across the room (like a real-estate photo)
+  const [cx, cz] = centroid(r.poly); let best = null;
+  const xs = r.poly.map(p => p[0] * S), zs = r.poly.map(p => p[1] * S);
+  for (let x = Math.min(...xs) + .25; x < Math.max(...xs) - .25; x += .1)
+    for (let z = Math.min(...zs) + .25; z < Math.max(...zs) - .25; z += .1) {
+      if (!inPoly(x, z, r.poly)) continue;
+      const cl = clearance(x, z); if (cl < .3) continue;
+      const dc = Math.hypot(x - cx, z - cz);
+      if (dc > .5 && freeRayItems(x, z, Math.atan2(-(cx - x), -(cz - z))) < dc * .85) continue;  // must see the room centre
+      const sc = Math.hypot(x - cx, z - cz) + .6 * Math.min(cl, .5);
+      if (!best || sc > best.sc) best = {x, z, sc};
+    }
+  if (!best) return {x:cx, z:cz, yaw:0};
+  if (Math.hypot(best.x - cx, best.z - cz) > .5) return {x:best.x, z:best.z, yaw:Math.atan2(-(cx - best.x), -(cz - best.z))};
+  let ya = 0, far = 0;
+  for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, d = freeRay(best.x, best.z, a); if (d > far) { far = d; ya = a; } }
+  return {x:best.x, z:best.z, yaw:ya};
+}
+function walkQuat(yaw, pitch) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')); }
+function flyTo(pos, quat, done) {
+  anim = {t:0, p0:camera.position.clone(), q0:camera.quaternion.clone(), p1:pos, q1:quat, done};
+}
+function enterWalk(x, z, yaw, pitch = -.08) {
+  mode = 'walk'; controls.enabled = false; camera.fov = 72; camera.updateProjectionMatrix(); G.ceil.visible = true; setCut(false);
+  Object.assign(st, {x, z, yaw, pitch});
+  flyTo(new THREE.Vector3(x, EYE, z), walkQuat(yaw, pitch)); refreshUI();
+}
+function enterDoll() {
+  mode = 'doll'; G.ceil.visible = false; autoLook = false; camera.fov = 50; camera.updateProjectionMatrix();
+  const d = dollPose(); controls.target.copy(d.target);
+  const q = new THREE.Matrix4().lookAt(d.pos, d.target, new THREE.Vector3(0, 1, 0));
+  flyTo(d.pos, new THREE.Quaternion().setFromRotationMatrix(q), () => { controls.enabled = true; controls.update(); });
+  refreshUI();
+}
+function goRoom(r) { const v = viewOf(r); enterWalk(v.x, v.z, v.yaw); }
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const name = r => lang === 'he' ? r.he : r.en;
+const indoorRooms = P.rooms;
+function currentRoom() { return mode === 'walk' ? P.rooms.find(r => inPoly(st.x, st.z, r.poly)) : null; }
+let cutOn = false;
+function setCut(on) { cutOn = on; G.walls.scale.y = on ? .38 : 1; G.walls.children.forEach(m => { if (m.material === glassMat) m.visible = !on; }); }
+function refreshUI() {
+  const t = T[lang];
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  $('title').textContent = (P.name && (P.name[lang] || P.name.en)) || 'Apartment';
+  $('bDoll').textContent = t.doll; $('bWalk').textContent = t.walk; $('bLook').textContent = '⟲ ' + t.look;
+  $('bCut').textContent = t.cut; $('bLang').textContent = t.lang; $('roomsToggle').textContent = '☰ ' + t.rooms;
+  $('bDoll').classList.toggle('on', mode === 'doll'); $('bWalk').classList.toggle('on', mode === 'walk');
+  $('bLook').classList.toggle('on', autoLook); $('bLook').style.display = mode === 'walk' ? '' : 'none';
+  $('bCut').classList.toggle('on', cutOn); $('bCut').style.display = mode === 'doll' ? '' : 'none';
+  $('hint').innerHTML = mode === 'doll' ? t.hintDoll : t.hintWalk;
+  const cur = currentRoom();
+  $('where').textContent = mode === 'walk' ? t.where + (cur ? name(cur) : t.outside) : '';
+  $('rooms').innerHTML = `<h3>${t.rooms}</h3>` + indoorRooms.map((r, i) =>
+    `<button class="room${cur === r ? ' cur' : ''}" data-i="${i}"><span>${name(r)}</span><small>${area(r.poly).toFixed(1)} m²</small></button>`).join('');
+  $('rooms').querySelectorAll('.room').forEach(b => b.onclick = () => { goRoom(indoorRooms[+b.dataset.i]); $('rooms').classList.remove('open'); });
+  buildLabels();
+}
+const labelsEl = $('labels'); let labels = [];
+function buildLabels() {
+  labelsEl.innerHTML = ''; labels = P.rooms.map(r => {
+    const d = document.createElement('div'); d.className = 'lbl';
+    d.innerHTML = `${name(r)}<small>${area(r.poly).toFixed(1)} m²</small>`;
+    d.onclick = () => goRoom(r); labelsEl.appendChild(d);
+    const [x, z] = r.label_at ? [r.label_at[0] * S, r.label_at[1] * S] : centroid(r.poly);
+    return {d, p:new THREE.Vector3(x, .9, z)};
+  });
+}
+$('bDoll').onclick = () => enterDoll();
+$('bWalk').onclick = () => { if (mode !== 'walk') goRoom(P.rooms.find(r => r.id === 'living') || P.rooms[0]); };
+$('bLook').onclick = () => { autoLook = !autoLook; refreshUI(); };
+$('bCut').onclick = () => { setCut(!cutOn); refreshUI(); };
+$('bLang').onclick = () => { lang = lang === 'en' ? 'he' : 'en'; refreshUI(); drawMap(); };
+$('roomsToggle').onclick = () => $('rooms').classList.toggle('open');
+
+// ---------- input ----------
+const keys = {};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); if (e.key === 'Escape') enterDoll(); });
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+let drag = null;
+canvas.addEventListener('pointerdown', e => { if (mode === 'walk' && e.isPrimary) { drag = {x:e.clientX, y:e.clientY}; canvas.setPointerCapture(e.pointerId); autoLook = false; } });
+canvas.addEventListener('pointermove', e => {
+  if (!drag || mode !== 'walk' || anim) return;
+  st.yaw += (e.clientX - drag.x) * .0045; st.pitch = THREE.MathUtils.clamp(st.pitch + (e.clientY - drag.y) * .0045, -1.2, 1.2);
+  drag = {x:e.clientX, y:e.clientY};
+});
+canvas.addEventListener('pointerup', () => drag = null);
+canvas.addEventListener('wheel', e => { if (mode === 'walk') { e.preventDefault(); move(-Math.sign(e.deltaY) * .35, 0); } }, {passive:false});
+const ray = new THREE.Raycaster();
+function floorHit(e) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const h = ray.intersectObjects([...floorMeshes, ...G.walls.children.filter(m => m.isMesh), ...G.items.children.filter(m => m.isMesh)])[0];
+  return h && h.object.userData.room ? h : null;
+}
+canvas.addEventListener('dblclick', e => {
+  const h = floorHit(e); if (!h) return;
+  if (mode === 'doll') { const v = viewOf(h.object.userData.room); enterWalk(h.point.x, h.point.z, v.yaw); return; }
+  const yaw = Math.atan2(-(h.point.x - st.x), -(h.point.z - st.z));
+  st.yaw = yaw; walkTarget = {x:h.point.x, z:h.point.z};
+});
+let tapT = 0;
+canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') return; const n = performance.now(); if (n - tapT < 300) canvas.dispatchEvent(new MouseEvent('dblclick', {clientX:e.clientX, clientY:e.clientY})); tapT = n; });
+let walkTarget = null, padDir = 0;
+for (const [id, d] of [['pUp', 1], ['pDn', -1]]) {
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); padDir = d; if (mode !== 'walk') $('bWalk').click(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(ev, () => padDir = 0);
+}
+function move(fwd, side) {
+  const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), sx = -fz, sz = fx;
+  const nx = st.x + fx * fwd + sx * side, nz = st.z + fz * fwd + sz * side;
+  const was = hits(st.x, st.z);
+  if (!hits(nx, st.z) || was) st.x = nx;
+  if (!hits(st.x, nz) || was) st.z = nz;
+}
+
+// ---------- minimap ----------
+const map = $('map'), mctx = map.getContext('2d');
+const MW = innerWidth < 760 ? 150 : 210, sc = MW / (B.x1 - B.x0 + .6);
+map.width = MW * devicePixelRatio; map.height = (B.z1 - B.z0 + .6) * sc * devicePixelRatio;
+map.style.width = MW + 'px'; map.style.height = (B.z1 - B.z0 + .6) * sc + 'px';
+const mx = x => (x - B.x0 + .3) * sc, mz = z => (z - B.z0 + .3) * sc;
+function drawMap() {
+  const c = mctx; c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); c.clearRect(0, 0, map.width, map.height);
+  const cur = currentRoom();
+  for (const r of P.rooms) { c.beginPath(); r.poly.forEach(([x, y], i) => (i ? c.lineTo : c.moveTo).call(c, mx(x * S), mz(y * S))); c.closePath(); c.fillStyle = r === cur ? '#d9c6a6' : (r.floor || '#eee'); c.fill(); }
+  c.fillStyle = '#4a4742';
+  for (const w of P.walls) c.fillRect(mx(w.x0 * S), mz(w.y0 * S), Math.max((w.x1 - w.x0) * S * sc, 1), Math.max((w.y1 - w.y0) * S * sc, 1));
+  if (mode === 'walk') {
+    const x = mx(st.x), z = mz(st.z), a = st.yaw;
+    c.fillStyle = 'rgba(31,59,87,.25)'; c.beginPath(); c.moveTo(x, z);
+    c.arc(x, z, 26, -Math.PI / 2 - a - .5, -Math.PI / 2 - a + .5); c.closePath(); c.fill();
+    c.fillStyle = '#1f3b57'; c.beginPath(); c.arc(x, z, 4.5, 0, 7); c.fill();
+  }
+}
+map.addEventListener('click', e => {
+  const r = map.getBoundingClientRect(), x = (e.clientX - r.left) / sc + B.x0 - .3, z = (e.clientY - r.top) / sc + B.z0 - .3;
+  const room = P.rooms.find(rr => inPoly(x, z, rr.poly)); if (!room) return;
+  enterWalk(x, z, mode === 'walk' ? st.yaw : viewOf(room).yaw);
+});
+
+// ---------- loop ----------
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const clock = new THREE.Clock(); let lastRoom = null;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function frame() {
+  const dt = Math.min(clock.getDelta(), .05);
+  if (anim) {
+    anim.t = Math.min(anim.t + dt / 1.1, 1); const k = ease(anim.t);
+    camera.position.lerpVectors(anim.p0, anim.p1, k); camera.quaternion.slerpQuaternions(anim.q0, anim.q1, k);
+    if (anim.t >= 1) { const d = anim.done; anim = null; if (d) d(); }
+  } else if (mode === 'walk') {
+    const rs = 0.75 * dt;                                    // slow rotation, rad/s
+    if (keys['arrowleft']) st.yaw += rs; if (keys['arrowright']) st.yaw -= rs;
+    if (keys['arrowup']) st.pitch = Math.min(st.pitch + rs, 1.2); if (keys['arrowdown']) st.pitch = Math.max(st.pitch - rs, -1.2);
+    if (autoLook) st.yaw += .2 * dt;
+    const sp = 1.4 * dt;
+    const f = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0) + padDir, sd = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+    if (f || sd) { walkTarget = null; move(f * sp, sd * sp); }
+    if (walkTarget) { const dx = walkTarget.x - st.x, dz = walkTarget.z - st.z, d = Math.hypot(dx, dz);
+      if (d < .05) walkTarget = null; else { const px = st.x, pz = st.z; move(Math.min(sp * 1.4, d), 0); if (px === st.x && pz === st.z) walkTarget = null; } }
+    camera.position.set(st.x, EYE, st.z); camera.quaternion.copy(walkQuat(st.yaw, st.pitch));
+    const cr = currentRoom(); if (cr !== lastRoom) { lastRoom = cr; refreshUI(); }
+  } else controls.update();
+  // labels
+  const w = innerWidth, h = innerHeight, show = mode === 'doll' && !anim;
+  for (const L of labels) {
+    const v = L.p.clone().project(camera);
+    L.d.style.display = show && v.z < 1 ? '' : 'none';
+    L.d.style.left = (v.x + 1) / 2 * w + 'px'; L.d.style.top = (1 - v.y) / 2 * h + 'px';
+  }
+  drawMap();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+// start
+G.ceil.visible = false;
+const d0 = dollPose(); camera.position.copy(d0.pos); camera.lookAt(d0.target); controls.update();
+refreshUI(); frame();
+window.__tour = {P, goRoom, enterDoll, enterWalk, st, get mode() { return mode; }};
+</script>
+</body>
+</html>
