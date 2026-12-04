@@ -112,6 +112,7 @@ function mat(color, o = {}) {
 }
 const glassMat = new THREE.MeshStandardMaterial({color:'#bcd7e6', transparent:true, opacity:.28, roughness:.1, depthWrite:false});
 const edgeMat = new THREE.LineBasicMaterial({color:'#6f6a62', transparent:true, opacity:.35});
+const itemEdgeMat = new THREE.LineBasicMaterial({color:'#3d3833', transparent:true, opacity:.6});
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const boxEdges = new THREE.EdgesGeometry(boxGeo);
 
@@ -127,8 +128,31 @@ function box(x0, z0, x1, z1, y0, y1, material, group = G.items, edges = true) {
   m.scale.set(Math.max(x1 - x0, .001), Math.max(y1 - y0, .001), Math.max(z1 - z0, .001));
   m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   group.add(m);
-  if (edges) { const e = new THREE.LineSegments(boxEdges, edgeMat); e.scale.copy(m.scale); e.position.copy(m.position); group.add(e); }
+  if (edges) { const e = new THREE.LineSegments(boxEdges, group === G.items ? itemEdgeMat : edgeMat); e.scale.copy(m.scale); e.position.copy(m.position); group.add(e); }
   return m;
+}
+// soft shadow on the floor under furniture, so items don't melt into walls and floor
+const shadowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 6, 32, 32, 32); grd.addColorStop(0, 'rgba(0,0,0,.42)'); grd.addColorStop(.6, 'rgba(0,0,0,.25)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})();
+const shadowMat = new THREE.MeshBasicMaterial({map:shadowTex, transparent:true, depthWrite:false});
+const planeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function floorShadow(x0, z0, x1, z1, pad = .12) {
+  const m = new THREE.Mesh(planeGeo, shadowMat);
+  m.scale.set(x1 - x0 + pad * 2, 1, z1 - z0 + pad * 2); m.position.set((x0 + x1) / 2, .006, (z0 + z1) / 2); G.items.add(m);
+}
+// cabinet front: dark recessed plinth + body + door grooves + small handles
+function cabinetFront(bx, L, W, y0, y1, col, doors, opt = {}) {
+  const plinth = opt.plinth ?? (y0 === 0 ? .07 : 0);
+  if (plinth) bx(.05, L, .02, W - .02, 0, plinth, '#46423d', false);
+  bx(0, L, 0, W, y0 + plinth, y1, col);
+  for (let i = 1; i < doors; i++) { const b = W * i / doors; bx(-.004, 0, b - .003, b + .003, y0 + plinth + .01, y1 - .01, '#7d766c', false); }
+  if (opt.handles !== false) for (let i = 0; i < doors; i++) {
+    const b = W * (i + (i % 2 ? .1 : .9)) / doors, hy = opt.handleY ?? Math.min(y1 - .08, y0 + plinth + .55);
+    bx(-.025, -.004, b - .008, b + .008, hy - .1, hy + .1, opt.handleColor || '#8c8c8c', false);
+  }
 }
 function cyl(x, z, r, y0, y1, color, group = G.items, seg = 28) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, seg), mat(color));
@@ -259,7 +283,8 @@ function buildItem(it) {
   const H = (it.h || 50) * S, col = it.color || '#cccccc', k = it.kind || 'box';
   if (it.r !== undefined) {
     const x = it.cx * S, z = it.cy * S, r = it.r * S;
-    obstacles.push({x0:x - r, z0:z - r, x1:x + r, z1:z + r, item:true});
+    obstacles.push({x0:x - r, z0:z - r, x1:x + r, z1:z + r, item:true, h:H});
+    floorShadow(x - r, z - r, x + r, z + r, .06);
     if (k === 'chair') return chair(x, z, it.face || 'south', col);
     if (k === 'coat_stand') {
       cyl(x, z, .015, 0, H, '#9b9b9b');
@@ -271,7 +296,8 @@ function buildItem(it) {
     return;
   }
   const X0 = it.x0 * S, X1 = it.x1 * S, Z0 = it.y0 * S, Z1 = it.y1 * S;
-  obstacles.push({x0:X0, z0:Z0, x1:X1, z1:Z1, item:true});
+  obstacles.push({x0:X0, z0:Z0, x1:X1, z1:Z1, item:true, h:k === 'shower' ? 0 : H});   // glass shower: you can see through it
+  if (k !== 'shower') floorShadow(X0, Z0, X1, Z1);
   switch (k) {
     case 'bed': {
       const f = local(it, it.head || 'north'), {L, W, bx} = f;
@@ -284,7 +310,9 @@ function buildItem(it) {
     }
     case 'wardrobe': case 'wardrobe_tv': {
       const f = local(it, it.face || 'south'), {L, W, bx} = f, n = it.doors || 2;
-      bx(0, L, 0, W, 0, H, col);
+      bx(.05, L, .02, W - .02, 0, .07, '#46423d', false);          // recessed plinth
+      bx(0, L, 0, W, .07, H, col);
+      bx(-.003, 0, .005, W - .005, H - .006, H - .002, '#7d766c', false);  // top seam
       for (let i = 1; i < n; i++) {
         const b = W * i / n;
         bx(-.004, 0, b - .002, b + .002, .02, H - .02, '#8f877c', false);
@@ -329,24 +357,40 @@ function buildItem(it) {
       return;
     }
     case 'drawers': {
-      const f = local(it, it.face || 'south'), {L, W, bx} = f; bx(0, L, 0, W, 0, H, col);
+      const f = local(it, it.face || 'south'), {L, W, bx} = f;
+      bx(.04, L - .02, .03, W - .03, 0, .08, '#5d4c3b', false); bx(0, L, 0, W, .08, H, col);
       const n = H > .7 ? 4 : 2; for (let i = 1; i < n; i++) bx(-.003, 0, .01, W - .01, H * i / n - .003, H * i / n + .003, '#9a8f80', false);
       return;
     }
     case 'counter': {
       const f = local(it, it.back || 'south'), {L, W, bx} = f;
-      bx(0, L, 0, W, 0, .86, '#f1efea'); bx(0, L + .02, 0, W, .86, .9, '#bdb6aa');
-      bx(0, .35, 0, W, 1.5, 2.25, '#f1efea');
+      // base units (face = the side away from the wall), worktop, upper cabinets
+      const fb = local(it, opposite[it.back || 'south']);
+      cabinetFront(fb.bx, fb.L, fb.W, 0, .86, '#f3f1ec', Math.max(1, Math.round(fb.W / .6)), {handleY:.78});
+      fb.bx(-.02, fb.L, 0, fb.W, .86, .9, '#9e978b');
+      const up = .35;
+      cabinetFront(fb.bx, up, fb.W, 1.5, 2.25, '#f3f1ec', Math.max(1, Math.round(fb.W / .6)), {plinth:0, handleY:1.58});
+      fb.bx(-.001, up, 0, fb.W, 1.5, 1.505, '#7d766c', false);
+      void L; void W; void bx;
       return;
     }
     case 'fridge': {
-      const f = local(it, it.face || 'south'), {L, W, bx} = f; bx(0, L, 0, W, 0, H, col);
-      bx(-.04, 0, W - .08, W - .06, .9, 1.4, '#9a9a9a', false); return;
+      // stainless body set 2 cm off the wall, dark feet, separate door panel, long handle
+      const f = local(it, it.face || 'south'), {L, W, bx} = f;
+      const steel = mat('#cdd3d8', {metalness:.45, roughness:.35}), door = mat('#dde2e6', {metalness:.4, roughness:.3});
+      bx(.03, L - .05, .03, W - .03, 0, .05, '#2c2c2c', false);
+      bx(.03, L - .02, .01, W - .01, .05, H, steel);
+      bx(0, .03, .015, W - .015, .06, H - .01, door);
+      bx(-.06, -.02, W - .09, W - .07, .5, H - .2, '#7f878d', false);
+      bx(-.04, 0, W - .09, W - .07, .52, .55, '#7f878d', false); bx(-.04, 0, W - .09, W - .07, H - .23, H - .2, '#7f878d', false);
+      return;
     }
     case 'sink': {
       const f = local(it, it.face || 'south'), {L, W, bx} = f;
-      bx(0, L, 0, W, 0, .82, '#e9e5de'); bx(-.02, L, 0, W, .82, .86, '#cfcac1'); bx(.08, L - .1, .08, W - .08, .861, .865, '#8f9aa0', false);
-      bx(L - .08, L - .05, W / 2 - .015, W / 2 + .015, .86, 1.1, '#b0b0b0', false); return;
+      cabinetFront(bx, L, W, 0, .82, '#ece8e1', 2, {handleY:.72});
+      bx(-.02, L, 0, W, .82, .86, '#9e978b'); bx(.07, L - .09, .07, W - .07, .855, .861, '#5f676d', false);
+      bx(L - .09, L - .06, W / 2 - .015, W / 2 + .015, .86, 1.12, '#a6adb2', false);
+      bx(L - .2, L - .06, W / 2 - .012, W / 2 + .012, 1.09, 1.12, '#a6adb2', false); return;
     }
     case 'vanity': {
       const f = local(it, it.back || 'west'), {L, W, bx} = f;
@@ -355,7 +399,8 @@ function buildItem(it) {
     }
     case 'toilet': {
       const f = local(it, it.back || 'west'), {L, W, bx} = f;
-      bx(0, .12, .05, W - .05, 0, .85, '#efefef'); bx(.12, L, .02, W - .02, .3, .42, '#ffffff'); return;
+      bx(0, .12, .05, W - .05, 0, .85, '#e6e3de'); bx(.12, L, .04, W - .04, .3, .42, '#ffffff');
+      bx(.12, .121, W / 2 - .1, W / 2 + .1, .95, 1.1, '#bfc4c8', false); return;   // flush plate
     }
     case 'shower': {
       box(X0, Z0, X1, Z1, 0, .04, '#e6e6e6');
@@ -364,8 +409,10 @@ function buildItem(it) {
     }
     case 'laundry': {
       const f = local(it, it.face || 'south'), {L, W, bx, pt} = f;
-      bx(0, L, 0, W, 0, .85, col); bx(0, L, 0, W, .86, 1.7, col);
-      for (const yc of [.45, 1.28]) { const [x, z] = pt(-.005, W / 2), d = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .02, 28), mat('#3b4045'));
+      bx(.04, L - .03, .03, W - .03, 0, .03, '#2c2c2c', false);
+      bx(0, L - .02, .01, W - .01, .03, .86, col); bx(0, L - .02, .01, W - .01, .87, 1.7, col);
+      for (const [y0, y1] of [[.74, .84], [1.58, 1.68]]) bx(-.003, 0, .02, W - .02, y0, y1, '#4a4f54', false);  // control panels
+      for (const yc of [.42, 1.25]) { const [x, z] = pt(-.005, W / 2), d = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .02, 28), mat('#3b4045'));
         d.rotation[(it.face === 'east' || it.face === 'west') ? 'z' : 'x'] = Math.PI / 2; d.position.set(x, yc, z); G.items.add(d); }
       return;
     }
@@ -411,25 +458,58 @@ function clearance(x, z) {
   return d;
 }
 function freeRay(x, z, a) { let d = 0; while (d < 15) { d += .1; if (hits(x - Math.sin(a) * d, z - Math.cos(a) * d, false)) break; } return d; }
-function freeRayItems(x, z, a) { let d = 0; while (d < 15) { d += .1; if (hits(x - Math.sin(a) * d, z - Math.cos(a) * d, false)) break; } return d; }
+// line of sight at eye level: walls and tall furniture (wardrobes, fridge, shower) block it; beds and tables don't
+function blocksView(x, z) {
+  for (const o of obstacles) {
+    if (o.item && o.h < 1.3) continue;
+    const pad = o.item ? 0 : RADIUS;
+    if (x > o.x0 - pad && x < o.x1 + pad && z > o.z0 - pad && z < o.z1 + pad) return true;
+  }
+  return false;
+}
+function freeRayItems(x, z, a) { let d = 0; while (d < 15) { d += .05; if (blocksView(x - Math.sin(a) * d, z - Math.cos(a) * d)) break; } return d; }
+function doorwayView(r) {
+  const [cx, cz] = centroid(r.poly); let best = null;
+  for (const o of (P.openings || [])) {
+    if (o.type !== 'door' && o.type !== 'opening') continue;
+    const w = wallById[o.wall], ax = axisOf(w), m = (o.from + o.to) / 2 * S;
+    const mid = ax === 'x' ? [m, (w.y0 + w.y1) / 2 * S] : [(w.x0 + w.x1) / 2 * S, m];
+    const th = (ax === 'x' ? w.y1 - w.y0 : w.x1 - w.x0) * S / 2;
+    for (const sgn of [1, -1]) {                       // which side of the wall is this room?
+      const ins = ax === 'x' ? [mid[0], mid[1] + sgn * (th + .3)] : [mid[0] + sgn * (th + .3), mid[1]];
+      if (!inPoly(ins[0], ins[1], r.poly)) continue;
+      for (const back of [.35, .2, .05]) {             // stand just outside, in the doorway
+        const p = ax === 'x' ? [mid[0], mid[1] - sgn * (th + back)] : [mid[0] - sgn * (th + back), mid[1]];
+        if (hits(p[0], p[1])) continue;
+        const yaw = Math.atan2(-(cx - p[0]), -(cz - p[1])), see = freeRayItems(p[0], p[1], yaw);   // keep the door with the best view in
+        if (!best || see > best.see) best = {x:p[0], z:p[1], yaw, see};
+        break;
+      }
+    }
+  }
+  return best && best.see > 1.2 ? best : null;
+}
 function viewOf(r) {
   if (r.view) return {x:r.view[0] * S, z:r.view[1] * S, yaw:(r.view[2] || 0) * Math.PI / 180};
-  // stand near a corner and look across the room (like a real-estate photo)
+  if (!r.outdoor && area(r.poly) < 5.5) { const d = doorwayView(r); if (d) return d; }   // small rooms: look in from the door
+  // pick the spot that SEES the most of the room: look toward its centre and
+  // measure free sight lines across a 60-degree fan (walls + tall furniture block)
   const [cx, cz] = centroid(r.poly); let best = null;
   const xs = r.poly.map(p => p[0] * S), zs = r.poly.map(p => p[1] * S);
   for (let x = Math.min(...xs) + .25; x < Math.max(...xs) - .25; x += .1)
     for (let z = Math.min(...zs) + .25; z < Math.max(...zs) - .25; z += .1) {
-      if (!inPoly(x, z, r.poly)) continue;
-      const cl = clearance(x, z); if (cl < .3) continue;
-      const dc = Math.hypot(x - cx, z - cz);
-      if (dc > .5 && freeRayItems(x, z, Math.atan2(-(cx - x), -(cz - z))) < dc * .85) continue;  // must see the room centre
-      const sc = Math.hypot(x - cx, z - cz) + .6 * Math.min(cl, .5);
-      if (!best || sc > best.sc) best = {x, z, sc};
+      if (!inPoly(x, z, r.poly) || hits(x, z)) continue;
+      const cl = clearance(x, z); if (cl < .25) continue;
+      const dc = Math.hypot(x - cx, z - cz), yaw = dc > .3 ? Math.atan2(-(cx - x), -(cz - z)) : 0;
+      let vis = 0;
+      for (const da of [-.52, -.26, 0, .26, .52]) vis += Math.min(freeRayItems(x, z, yaw + da), 4.5);
+      const sc = vis / 5 + .35 * dc + .3 * Math.min(cl, .6);
+      if (!best || sc > best.sc) best = {x, z, yaw, sc, dc};
     }
   if (!best) return {x:cx, z:cz, yaw:0};
-  if (Math.hypot(best.x - cx, best.z - cz) > .5) return {x:best.x, z:best.z, yaw:Math.atan2(-(cx - best.x), -(cz - best.z))};
+  if (best.dc > .3) return {x:best.x, z:best.z, yaw:best.yaw};
   let ya = 0, far = 0;
-  for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, d = freeRay(best.x, best.z, a); if (d > far) { far = d; ya = a; } }
+  for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, d = freeRayItems(best.x, best.z, a); if (d > far) { far = d; ya = a; } }
   return {x:best.x, z:best.z, yaw:ya};
 }
 function walkQuat(yaw, pitch) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')); }
