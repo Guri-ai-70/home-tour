@@ -23,7 +23,15 @@ button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .room:hover{background:#f1ede6}
 .room.cur{background:#ebe3d6;font-weight:600}
 .room small{color:var(--muted);font-weight:400}
-.room.spot{font-size:13px;color:var(--accent);padding-inline-start:20px}
+.room.spot{font-size:12.5px;color:var(--accent);padding-inline-start:20px;padding-block:3px}
+/* desktop: mini-map moves to the bottom-right so the Rooms list can use the full height */
+@media (min-width:761px){
+  #mapbox{inset-inline-start:auto!important;inset-inline-end:10px!important}
+  #rooms{max-height:calc(100% - 86px)}
+  .room{padding:5px 8px;font-size:13.5px}
+  #hint{max-width:min(560px,calc(100vw - 560px))}
+  #rooms{scrollbar-width:thin}
+}
 #mapbox{bottom:10px;inset-inline-start:10px;padding:6px}
 #map{display:block;cursor:crosshair}
 #hint{bottom:10px;left:50%;transform:translateX(-50%);padding:8px 12px;font-size:12.5px;color:var(--muted);max-width:min(560px,70vw);text-align:center}
